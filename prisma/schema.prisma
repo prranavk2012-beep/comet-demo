@@ -1,0 +1,122 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String?
+  role      UserRole @default(USER)
+  avatar    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  issues        Issue[]
+  statusHistory StatusHistory[]
+  routeNodes    RouteNode[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+enum UserRole {
+  ADMIN
+  USER
+  VIEWER
+}
+
+model Issue {
+  id           String        @id @default(cuid())
+  title        String
+  description  String?
+  status       IssueStatus   @default(OPEN)
+  priority     IssuePriority @default(MEDIUM)
+  reporterId   String
+  assigneeId   String?
+  location     String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  // Relations
+  reporter      User            @relation("ReporterIssues", fields: [reporterId], references: [id])
+  assignee      User?           @relation("AssigneeIssues", fields: [assigneeId], references: [id])
+  statusHistory StatusHistory[]
+  routeNodes    RouteNode[]
+
+  @@map("issues")
+}
+
+enum IssueStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+  ESCALATED
+}
+
+enum IssuePriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model StatusHistory {
+  id         String        @id @default(cuid())
+  issueId    String
+  userId     String
+  fromStatus IssueStatus?
+  toStatus   IssueStatus
+  notes      String?
+  createdAt  DateTime      @default(now())
+
+  // Relations
+  issue Issue @relation(fields: [issueId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@map("status_history")
+}
+
+model RouteNode {
+  id          String   @id @default(cuid())
+  issueId     String
+  userId      String
+  location    String
+  description String?
+  createdAt   DateTime @default(now())
+
+  // Relations
+  issue Issue @relation(fields: [issueId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@map("route_nodes")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  message   String
+  type      NotificationType @default(GENERAL)
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+  readAt    DateTime?
+
+  // Relations
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("notifications")
+}
+
+enum NotificationType {
+  GENERAL
+  STATUS_CHANGE
+  ASSIGNMENT
+  ESCALATION
+}
